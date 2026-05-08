@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GameHub</title>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --dur: 0.8s;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      transition: background var(--dur) ease;
+      position: relative;
+    }
+
+    /* ══════════════════════════════
+       MODO CLARO
+    ══════════════════════════════ */
+    body.claro {
+      background: #ffffff;
+    }
+
+    /* ══════════════════════════════
+       MODO OSCURO
+    ══════════════════════════════ */
+    body.oscuro {
+      background: radial-gradient(ellipse at center, #0a0a1a 0%, #0d0d2b 60%, #060610 100%);
+    }
+
+    /* ─ Estrellas ─ */
+    #estrellas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--dur) ease;
+    }
+
+    body.oscuro #estrellas { opacity: 1; }
+
+    .estrella {
+      position: absolute;
+      background: #fff;
+      border-radius: 50%;
+      animation: parpadeo var(--t, 3s) ease-in-out infinite var(--d, 0s);
+    }
+
+    @keyframes parpadeo {
+      0%,100% { opacity: 0.2; transform: scale(1); }
+      50%      { opacity: 1;   transform: scale(1.4); }
+    }
+
+    /* ─ Toggle ─ */
+    #toggle {
+      position: fixed;
+      top: 20px;
+      right: 24px;
+      z-index: 100;
+      background: rgba(255,255,255,0.15);
+      border: 2px solid rgba(255,255,255,0.4);
+      backdrop-filter: blur(8px);
+      border-radius: 50px;
+      padding: 10px 20px;
+      font-size: 20px;
+      cursor: pointer;
+      transition: all 0.3s;
+      color: white;
+      letter-spacing: 4px;
+    }
+
+    #toggle:hover {
+      background: rgba(255,255,255,0.28);
+      transform: scale(1.06);
+    }
+
+    /* ─ Título ─ */
+    #titulo {
+      position: fixed;
+      top: 22px;
+      left: 28px;
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: white;
+      text-shadow: 0 2px 12px rgba(0,0,0,0.3);
+      z-index: 100;
+      transition: opacity var(--dur);
+    }
+
+    /* ══════════════════════════════
+       VISTA CLARO — SOL
+    ══════════════════════════════ */
+    #vista-claro {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity var(--dur) ease, transform var(--dur) ease;
+    }
+
+    body.oscuro #vista-claro {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.85);
+    }
+
+    /* SVG del sol — centrado */
+    #sol-svg {
+      width: min(520px, 90vmin);
+      height: min(520px, 90vmin);
+      overflow: visible;
+    }
+
+    /* Animación de rotación lenta del grupo de rayos */
+    #rayos-grupo {
+      transform-origin: 280px 280px;
+      animation: girar 30s linear infinite;
+    }
+
+    @keyframes girar {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Pulso del círculo del sol */
+    #sol-circulo {
+      animation: pulso-sol 3s ease-in-out infinite;
+      transform-origin: 280px 280px;
+    }
+
+    @keyframes pulso-sol {
+      0%,100% { transform: scale(1); }
+      50%      { transform: scale(1.04); }
+    }
+
+    /* Botones de rayo */
+    .btn-rayo {
+      cursor: pointer;
+      transition: filter 0.2s;
+    }
+
+    .btn-rayo:hover .rayo-rect {
+      filter: brightness(1.3);
+    }
+
+    .btn-rayo:hover .rayo-label {
+      font-weight: 900;
+    }
+
+    .rayo-rect {
+      transition: filter 0.2s;
+    }
+
+    /* Glow pulsante en los rayos al hover */
+    .btn-rayo:hover {
+      filter: drop-shadow(0 0 10px rgba(255,220,50,0.9));
+    }
+
+    /* ══════════════════════════════
+       VISTA OSCURO — LUNA INTERACTIVA
+    ══════════════════════════════ */
+    #vista-oscuro {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--dur) ease, transform var(--dur) ease;
+      transform: scale(1.1);
+    }
+
+    body.oscuro #vista-oscuro {
+      opacity: 1;
+      pointer-events: all;
+      transform: scale(1);
+    }
+
+    /* Contenedor luna + flechas */
+    #luna-contenedor {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    #luna-svg {
+      width: min(280px, 50vmin);
+      height: min(280px, 50vmin);
+      animation: flotar 5s ease-in-out infinite;
+      filter: drop-shadow(0 0 36px rgba(180,180,255,0.45));
+      transition: filter 0.4s;
+    }
+
+    #luna-svg:hover {
+      filter: drop-shadow(0 0 52px rgba(200,200,255,0.7));
+    }
+
+    @keyframes flotar {
+      0%,100% { transform: translateY(0px); }
+      50%      { transform: translateY(-14px); }
+    }
+
+    /* Fade al cambiar de fase */
+    #luna-svg.fade-out { opacity: 0; transform: scale(0.92); }
+    #luna-svg.fade-in  { opacity: 1; transform: scale(1); }
+    #luna-svg { transition: opacity 0.28s ease, transform 0.28s ease, filter 0.4s; }
+
+    /* Flechas laterales */
+    .luna-arrow {
+      background: rgba(180,180,255,0.1);
+      border: 1px solid rgba(180,180,255,0.25);
+      border-radius: 50%;
+      width: 48px;
+      height: 48px;
+      color: #c0c0ff;
+      font-size: 22px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s, transform 0.15s;
+      flex-shrink: 0;
+    }
+
+    .luna-arrow:hover {
+      background: rgba(180,180,255,0.25);
+      transform: scale(1.1);
+    }
+
+    .luna-arrow:active { transform: scale(0.95); }
+
+    /* Nombre del juego */
+    #luna-info {
+      margin-top: 32px;
+      text-align: center;
+      transition: opacity 0.28s ease;
+    }
+
+    #luna-info.fade-out { opacity: 0; }
+
+    #luna-fase-nombre {
+      font-size: 11px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: rgba(180,180,255,0.5);
+      margin-bottom: 8px;
+    }
+
+    #luna-juego-nombre {
+      font-size: 28px;
+      font-weight: 800;
+      color: #e8e8ff;
+      letter-spacing: 2px;
+      text-shadow: 0 0 20px rgba(180,180,255,0.4);
+    }
+
+    #luna-click-hint {
+      margin-top: 10px;
+      font-size: 12px;
+      color: rgba(180,180,255,0.35);
+      letter-spacing: 2px;
+    }
+
+    /* Puntos indicadores */
+    #luna-dots {
+      display: flex;
+      gap: 10px;
+      margin-top: 24px;
+      justify-content: center;
+    }
+
+    .luna-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(180,180,255,0.2);
+      transition: background 0.3s, transform 0.3s;
+      cursor: pointer;
+    }
+
+    .luna-dot.activo {
+      background: #c0c0ff;
+      transform: scale(1.4);
+    }
+
+    /* ══════════════════════════════
+       RESPONSIVE
+    ══════════════════════════════ */
+    @media (max-width: 480px) {
+      #titulo { font-size: 18px; }
+      #toggle { font-size: 16px; padding: 8px 14px; }
+      #luna-juego-nombre { font-size: 22px; }
+      .luna-arrow { width: 38px; height: 38px; font-size: 18px; }
+    }
+
+    /* ══════════════════════════════
+       RESPONSIVE
+    ══════════════════════════════ */
+    @media (max-width: 480px) {
+      #titulo { font-size: 18px; }
+      #toggle { font-size: 16px; padding: 8px 14px; }
+      .fase-card { flex: 0 0 150px; }
+    }
+  </style>
+</head>
+<body class="claro">
+
+  <!-- Estrellas fondo oscuro -->
+  <div id="estrellas"></div>
+
+  <!-- Título y toggle -->
+  <div id="titulo">🎮 GameHub</div>
+  <button id="toggle" onclick="cambiarModo()">☀️ 🌙</button>
+
+  <!-- ══ VISTA CLARO: SOL ══ -->
+  <div id="vista-claro">
+    <svg id="sol-svg" viewBox="0 0 560 560" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="gSol" cx="50%" cy="50%" r="50%">
+          <stop offset="0%"   stop-color="#fff9c4"/>
+          <stop offset="55%"  stop-color="#ffd600"/>
+          <stop offset="100%" stop-color="#ff8f00"/>
+        </radialGradient>
+        <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="7" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glow2" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="5" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+
+      <!-- Halo suave -->
+      <circle cx="280" cy="280" r="185" fill="rgba(255,214,0,0.10)"/>
+
+      <!-- Grupo de rayos que rota. Centro del sol = 280,280.
+           Cada rayo: palito delgado desde r=125 hasta r=195,
+           luego tarjeta circular en r=230 -->
+      <g id="rayos-grupo">
+
+        <!-- Snake — 0° (arriba) -->
+        <g class="btn-rayo" onclick="abrirJuego('snake')" transform="rotate(0,280,280)">
+          <!-- palito -->
+          <line x1="280" y1="155" x2="280" y2="95" stroke="#ffd600" stroke-width="7" stroke-linecap="round"/>
+          <!-- tarjeta circular -->
+          <circle class="rayo-rect" cx="280" cy="62" r="38" fill="#39ff14" filter="url(#glow2)"/>
+          <text x="280" y="56" text-anchor="middle" font-size="26" dominant-baseline="middle">🐍</text>
+          <text x="280" y="88" text-anchor="middle" font-family="Arial" font-size="10"
+                font-weight="800" fill="#1a6600" letter-spacing="1">SNAKE</text>
+        </g>
+
+        <!-- Crucigrama — 72° -->
+        <g class="btn-rayo" onclick="abrirJuego('crucigrama')" transform="rotate(72,280,280)">
+          <line x1="280" y1="155" x2="280" y2="95" stroke="#ffd600" stroke-width="7" stroke-linecap="round"/>
+          <circle class="rayo-rect" cx="280" cy="62" r="38" fill="#00cfff" filter="url(#glow2)"/>
+          <text x="280" y="56" text-anchor="middle" font-size="24" dominant-baseline="middle">✏️</text>
+          <text x="280" y="88" text-anchor="middle" font-family="Arial" font-size="9"
+                font-weight="800" fill="#003d55" letter-spacing="0.5">CRUCIGRAMA</text>
+        </g>
+
+        <!-- Sopa — 144° -->
+        <g class="btn-rayo" onclick="abrirJuego('sopa')" transform="rotate(144,280,280)">
+          <line x1="280" y1="155" x2="280" y2="95" stroke="#ffd600" stroke-width="7" stroke-linecap="round"/>
+          <circle class="rayo-rect" cx="280" cy="62" r="38" fill="#ff6ec7" filter="url(#glow2)"/>
+          <text x="280" y="56" text-anchor="middle" font-size="24" dominant-baseline="middle">🔤</text>
+          <text x="280" y="88" text-anchor="middle" font-family="Arial" font-size="10"
+                font-weight="800" fill="#7a003d" letter-spacing="1">SOPA</text>
+        </g>
+
+        <!-- Memoria — 216° -->
+        <g class="btn-rayo" onclick="abrirJuego('memoria')" transform="rotate(216,280,280)">
+          <line x1="280" y1="155" x2="280" y2="95" stroke="#ffd600" stroke-width="7" stroke-linecap="round"/>
+          <circle class="rayo-rect" cx="280" cy="62" r="38" fill="#ff9500" filter="url(#glow2)"/>
+          <text x="280" y="56" text-anchor="middle" font-size="24" dominant-baseline="middle">🧠</text>
+          <text x="280" y="88" text-anchor="middle" font-family="Arial" font-size="9"
+                font-weight="800" fill="#5a2e00" letter-spacing="1">MEMORIA</text>
+        </g>
+
+        <!-- Quiz — 288° -->
+        <g class="btn-rayo" onclick="abrirJuego('quiz')" transform="rotate(288,280,280)">
+          <line x1="280" y1="155" x2="280" y2="95" stroke="#ffd600" stroke-width="7" stroke-linecap="round"/>
+          <circle class="rayo-rect" cx="280" cy="62" r="38" fill="#bf5fff" filter="url(#glow2)"/>
+          <text x="280" y="56" text-anchor="middle" font-size="24" dominant-baseline="middle">❓</text>
+          <text x="280" y="88" text-anchor="middle" font-family="Arial" font-size="10"
+                font-weight="800" fill="#3d0066" letter-spacing="1">QUIZ</text>
+        </g>
+
+      </g>
+
+      <!-- Cuerpo del sol (encima de la base de los palitos) -->
+      <circle id="sol-circulo" cx="280" cy="280" r="130" fill="url(#gSol)" filter="url(#glow)"/>
+
+
+    </svg>
+  </div>
+
+  <!-- ══ VISTA OSCURO: LUNA INTERACTIVA ══ -->
+  <div id="vista-oscuro">
+
+    <div id="luna-contenedor">
+      <button class="luna-arrow" id="luna-prev" onclick="lunaNav(-1)">&#8592;</button>
+      <svg id="luna-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"
+           onclick="abrirJuegoActual()">
+        <defs>
+          <radialGradient id="gLuna" cx="38%" cy="32%" r="62%">
+            <stop offset="0%"   stop-color="#f4f4ff"/>
+            <stop offset="65%"  stop-color="#b8b8e8"/>
+            <stop offset="100%" stop-color="#5858a0"/>
+          </radialGradient>
+          <!-- Máscara para la sombra de la fase -->
+          <mask id="maskLuna">
+            <circle cx="100" cy="100" r="78" fill="white"/>
+          </mask>
+        </defs>
+        <!-- Halo -->
+        <circle cx="100" cy="100" r="92" fill="rgba(150,150,255,0.07)"/>
+        <!-- Cuerpo de la luna -->
+        <circle cx="100" cy="100" r="78" fill="url(#gLuna)"/>
+        <!-- Cráteres -->
+        <circle cx="72"  cy="80"  r="9"  fill="rgba(80,80,160,0.22)"/>
+        <circle cx="118" cy="112" r="6"  fill="rgba(80,80,160,0.18)"/>
+        <circle cx="88"  cy="128" r="4"  fill="rgba(80,80,160,0.15)"/>
+        <circle cx="50"  cy="108" r="5"  fill="rgba(80,80,160,0.13)"/>
+        <!-- Sombra de fase (se mueve con JS) -->
+        <ellipse id="luna-sombra" cx="100" cy="100" rx="78" ry="78"
+                 fill="#080818" mask="url(#maskLuna)"/>
+      </svg>
+      <button class="luna-arrow" id="luna-next" onclick="lunaNav(1)">&#8594;</button>
+    </div>
+
+    <div id="luna-info">
+      <div id="luna-fase-nombre">Luna nueva</div>
+      <div id="luna-juego-nombre">🐍 Snake</div>
+      <div id="luna-click-hint">click para jugar</div>
+    </div>
+
+    <div id="luna-dots"></div>
+
+  </div>
+
+  <script>
+    // ── Datos de fases / juegos ───────────────────
+    const FASES = [
+      { id:'snake',      nombre:'Snake',         fase:'Luna nueva',        icono:'🐍', sombra: 'nueva'    },
+      { id:'crucigrama', nombre:'Crucigrama',     fase:'Creciente',         icono:'✏️', sombra: 'creciente'},
+      { id:'sopa',       nombre:'Sopa de Letras', fase:'Cuarto creciente',  icono:'🔤', sombra: 'cuarto'   },
+      { id:'memoria',    nombre:'Memoria',        fase:'Gibosa creciente',  icono:'🧠', sombra: 'gibosa'   },
+      { id:'quiz',       nombre:'Quiz',           fase:'Luna llena',        icono:'❓', sombra: 'llena'    },
+    ];
+
+    const JUEGOS = {
+      snake:'snake.html', crucigrama:'crucigrama.html',
+      sopa:'sopa.html',   memoria:'memoria.html', quiz:'quiz_simple.html'
+    };
+
+    let faseActual = 0;
+
+    // ── Sombra SVG según fase ─────────────────────
+    // La sombra es una elipse que cubre parte de la luna.
+    // cx controla qué tanto está iluminada (de izquierda a derecha).
+    function aplicarFase(idx) {
+      const sombra  = document.getElementById('luna-sombra');
+      const configs = {
+        // cx=178 → casi toda cubierta (luna nueva)
+        // cx=100 → mitad cubierta (cuarto)
+        // cx=-10 → casi nada (luna llena = sin sombra casi)
+        nueva:     { cx: 180, ry: 78, flip: false },
+        creciente: { cx: 150, ry: 58, flip: false },
+        cuarto:    { cx: 100, ry: 78, flip: false },
+        gibosa:    { cx: 50,  ry: 58, flip: true  },
+        llena:     { cx: -80, ry: 78, flip: false },
+      };
+      const f   = FASES[idx];
+      const cfg = configs[f.sombra];
+      sombra.setAttribute('cx', cfg.cx);
+      sombra.setAttribute('rx', 78);
+      sombra.setAttribute('ry', cfg.ry);
+    }
+
+    // ── Render info ───────────────────────────────
+    function renderInfo(idx) {
+      const f = FASES[idx];
+      document.getElementById('luna-fase-nombre').textContent = f.fase;
+      document.getElementById('luna-juego-nombre').textContent = f.icono + ' ' + f.nombre;
+
+      // Dots
+      document.querySelectorAll('.luna-dot').forEach(function(d, i) {
+        d.classList.toggle('activo', i === idx);
+      });
+    }
+
+    // ── Navegar ───────────────────────────────────
+    function lunaNav(dir) {
+      faseActual = (faseActual + dir + FASES.length) % FASES.length;
+      animarCambio(faseActual);
+    }
+
+    function animarCambio(idx) {
+      const svg  = document.getElementById('luna-svg');
+      const info = document.getElementById('luna-info');
+
+      svg.classList.add('fade-out');
+      info.classList.add('fade-out');
+
+      setTimeout(function() {
+        aplicarFase(idx);
+        renderInfo(idx);
+        svg.classList.remove('fade-out');
+        info.classList.remove('fade-out');
+      }, 280);
+    }
+
+    // ── Abrir juego activo ────────────────────────
+    function abrirJuegoActual() {
+      abrirJuego(FASES[faseActual].id);
+    }
+
+    function abrirJuego(id) {
+      const nombre = FASES.find(function(f){ return f.id===id; }).nombre;
+      Swal.fire({
+        title: '¡A jugar!',
+        html: 'Abriendo <b>' + nombre + '</b>…<br><small style="color:#888">Asegúrate de tener el archivo <code>' + JUEGOS[id] + '</code> en la misma carpeta.</small>',
+        icon: 'success',
+        timer: 1800,
+        timerProgressBar: true,
+        showConfirmButton: false,
+        background: modoActual === 'oscuro' ? '#1a1a2e' : '#fff',
+        color: modoActual === 'oscuro' ? '#e0e0ff' : '#222',
+      }).then(function() {
+        window.open(JUEGOS[id], '_blank');
+      });
+    }
+
+    // ── Swipe en la luna ──────────────────────────
+    let touchX0 = 0;
+    document.getElementById('luna-svg').addEventListener('touchstart', function(e) {
+      touchX0 = e.touches[0].clientX;
+    }, { passive: true });
+
+    document.getElementById('luna-svg').addEventListener('touchend', function(e) {
+      let dx = e.changedTouches[0].clientX - touchX0;
+      if (Math.abs(dx) > 40) lunaNav(dx < 0 ? 1 : -1);
+    }, { passive: true });
+
+    // ── Dots ─────────────────────────────────────
+    function crearDots() {
+      const cont = document.getElementById('luna-dots');
+      FASES.forEach(function(_, i) {
+        let d = document.createElement('div');
+        d.className = 'luna-dot' + (i === 0 ? ' activo' : '');
+        d.onclick = function() { faseActual = i; animarCambio(i); };
+        cont.appendChild(d);
+      });
+    }
+
+    // ── Modo claro/oscuro ─────────────────────────
+    let modoActual = localStorage.getItem('gamehub_modo') || 'claro';
+
+    function aplicarModo(modo) {
+      document.body.className = modo;
+      modoActual = modo;
+      localStorage.setItem('gamehub_modo', modo);
+    }
+
+    function cambiarModo() {
+      aplicarModo(modoActual === 'claro' ? 'oscuro' : 'claro');
+    }
+
+    // ── Estrellas ────────────────────────────────
+    function crearEstrellas() {
+      let cont = document.getElementById('estrellas');
+      for (let i = 0; i < 140; i++) {
+        let s = document.createElement('div');
+        s.className = 'estrella';
+        let tam = Math.random() * 2.5 + 0.5;
+        s.style.cssText =
+          'width:'  + tam + 'px;' +
+          'height:' + tam + 'px;' +
+          'left:'   + Math.random() * 100 + '%;' +
+          'top:'    + Math.random() * 100 + '%;' +
+          '--t:'    + (2 + Math.random() * 4) + 's;' +
+          '--d:'    + (-Math.random() * 4) + 's;';
+        cont.appendChild(s);
+      }
+    }
+
+    // ── Bienvenida ────────────────────────────────
+    function bienvenida() {
+      let yaVisto = localStorage.getItem('gamehub_bienvenida');
+      if (yaVisto) return;
+      localStorage.setItem('gamehub_bienvenida', '1');
+      setTimeout(function() {
+        Swal.fire({
+          title: '¡Bienvenido a GameHub! 🎮',
+          html: 'Aquí encontrarás todos tus juegos favoritos.<br>' +
+                '<small style="color:#888">Cambia entre modo ☀️ claro y 🌙 oscuro con el botón arriba a la derecha.</small>',
+          icon: 'info',
+          confirmButtonText: '¡Vamos a jugar!',
+          confirmButtonColor: '#39ff14',
+          background: '#111',
+          color: '#fff',
+        });
+      }, 600);
+    }
+
+    // ── Arrancar ──────────────────────────────────
+    crearEstrellas();
+    crearDots();
+    aplicarFase(0);
+    renderInfo(0);
+    aplicarModo(modoActual);
+    bienvenida();
+  </script>
+
+</body>
+</html>

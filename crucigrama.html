@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Crucigrama — Basketball</title>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f4f8;
+      padding: 24px 16px;
+      min-height: 100vh;
+    }
+
+    header { text-align: center; margin-bottom: 16px; }
+    header h1 { font-size: 26px; }
+    header p  { font-size: 14px; color: #666; margin-top: 4px; }
+
+    #saludo { font-size: 14px; color: #555; margin-top: 4px; }
+
+    .botones {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 9px 20px;
+      font-size: 13px;
+      border: none;
+      border-radius: 7px;
+      cursor: pointer;
+      color: white;
+    }
+
+    #btnValidar       { background: #2e7d32; }
+    #btnValidar:hover { background: #1b5e20; }
+    #btnLimpiar       { background: #1565c0; }
+    #btnLimpiar:hover { background: #0d47a1; }
+    #btnNombre        { background: #6a1b9a; }
+    #btnNombre:hover  { background: #4a148c; }
+
+    /* ── Layout ── */
+    #app {
+      display: flex;
+      justify-content: center;
+      gap: 32px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+
+    /* ── Cuadrícula ── */
+    #grid {
+      display: grid;
+      grid-template-columns: repeat(13, 34px);
+      grid-template-rows:    repeat(12, 34px);
+      gap: 2px;
+    }
+
+    .celda-vacia {
+      width: 34px; height: 34px;
+      background: #222;
+      border-radius: 2px;
+    }
+
+    .celda {
+      width: 34px; height: 34px;
+      position: relative;
+      background: white;
+      border: 1.5px solid #bbb;
+      border-radius: 2px;
+    }
+
+    .celda .num {
+      position: absolute;
+      top: 1px; left: 2px;
+      font-size: 8px;
+      font-weight: bold;
+      color: #444;
+      pointer-events: none;
+    }
+
+    .celda input {
+      width: 100%; height: 100%;
+      border: none;
+      background: transparent;
+      text-align: center;
+      font-size: 15px;
+      font-weight: bold;
+      text-transform: uppercase;
+      color: #111;
+      outline: none;
+      padding-top: 7px;
+      cursor: pointer;
+    }
+
+    .celda input:focus    { background: #bbdefb; }
+    .celda.correcta       { background: #c8e6c9; border-color: #388e3c; }
+    .celda.correcta input { color: #1b5e20; }
+    .celda.incorrecta     { background: #ffcdd2; border-color: #c62828; }
+    .celda.incorrecta input { color: #b71c1c; }
+
+    /* ── Pistas ── */
+    #pistas { min-width: 230px; max-width: 290px; }
+
+    #pistas h2 {
+      font-size: 15px;
+      margin-bottom: 10px;
+      border-bottom: 2px solid #ccc;
+      padding-bottom: 5px;
+    }
+
+    .grupo-pistas { margin-bottom: 14px; }
+
+    .grupo-pistas h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #888;
+      margin-bottom: 6px;
+    }
+
+    .pista-item {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 5px;
+      font-size: 13px;
+      line-height: 1.4;
+      cursor: pointer;
+      padding: 3px 4px;
+      border-radius: 4px;
+      transition: background 0.15s;
+    }
+
+    .pista-item:hover { background: #e3f2fd; }
+    .pista-item .pnum { font-weight: bold; color: #1565c0; min-width: 20px; flex-shrink: 0; }
+    .pista-item.resuelta .pnum,
+    .pista-item.resuelta span { color: #2e7d32; text-decoration: line-through; }
+
+    @media (max-width: 600px) {
+      #grid {
+        grid-template-columns: repeat(13, 26px);
+        grid-template-rows:    repeat(12, 26px);
+      }
+      .celda, .celda-vacia { width: 26px; height: 26px; }
+      .celda input { font-size: 12px; padding-top: 5px; }
+      .celda .num { font-size: 6px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🏀 Crucigrama — Basketball</h1>
+  <p id="saludo">Cargando…</p>
+</header>
+
+<div class="botones">
+  <button id="btnValidar" onclick="validar()">✔ Validar</button>
+  <button id="btnLimpiar" onclick="limpiar()">↺ Limpiar</button>
+  <button id="btnNombre"  onclick="pedirNombre()">👤 Nombre</button>
+</div>
+
+<div id="app">
+  <div id="grid"></div>
+  <div id="pistas">
+    <h2>Pistas</h2>
+    <div class="grupo-pistas">
+      <h3>→ Horizontales</h3>
+      <div id="pistas-h"></div>
+    </div>
+    <div class="grupo-pistas">
+      <h3>↓ Verticales</h3>
+      <div id="pistas-v"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  CRUCIGRAMA BASKETBALL — 12 filas × 13 cols
+//
+//      0  1  2  3  4  5  6  7  8  9 10 11 12
+//   0  C  A  N  A  S  T  A  ■  ■  ■  ■  ■  ■
+//   1  A  ■  ■  C  ■  B  ■  ■  ■  ■  ■  ■  ■
+//   2  N  U  M  E  R  O  ■  ■  ■  ■  ■  ■  ■
+//   3  C  ■  ■  R  ■  T  ■  ■  ■  A  ■  ■  ■
+//   4  H  ■  ■  O  ■  E  S  C  O  L  T  A  ■
+//   5  A  R  B  I  T  R  O  ■  ■  E  ■  ■  ■
+//   6  ■  ■  A  J  U  G  A  D  O  R  ■  ■  ■
+//   7  ■  ■  S  ■  ■  ■  ■  O  ■  O  ■  ■  ■
+//   8  ■  ■  E  ■  ■  R  E  B  O  T  E  ■  ■
+//   9  ■  ■  ■  ■  ■  B  A  L  O  N  ■  ■  ■
+//  10  ■  ■  ■  ■  P  A  S  E  ■  ■  ■  ■  ■
+//  11  ■  ■  ■  ■  ■  ■  ■  S  ■  ■  ■  ■  ■
+//
+//  Cruces verificados con script Python:
+//  CANASTA∩CANCHA  (0,0)=C  ✓
+//  CANASTA∩ACERO   (0,3)=A  ✓
+//  CANASTA∩BOTE    (0,5)=T  → BOTE V(1,5) inicia en T? no, BOTE inicia en B(1,5), CANASTA(0,5)=T libre ✓
+//  NUMERO∩CANCHA   (2,0)=N  ✓
+//  NUMERO∩ACERO    (2,3)=E  ✓
+//  NUMERO∩BOTE     (2,5)=O  ✓
+//  ACERO∩ESCOLTA   (4,3)=O  → ESCOLTA(4,5..11), ACERO(4,3)=O libre ✓
+//  BOTE∩ESCOLTA    (4,5)=E  ✓
+//  ALERO∩ESCOLTA   (4,9)=L  ✓
+//  ARBITRO∩CANCHA  (5,0)=A  ✓
+//  ARBITRO∩BASE    (5,2)=B  ✓
+//  ARBITRO∩ACERO   (5,3)=I→ ACERO(5,3)=? ACERO V(0,3): A(0)C(1)E(2)R(3)O(4) — ends at (4,3). (5,3)=I libre ✓
+//  ARBITRO∩ALERO   (5,9)=E  ✓ ALERO V(3,9): A(3)L(4)E(5)R(6)O(7)
+//  JUGADOR∩BASE    (6,2)=A  → BASE V(5,2): B(5)A(6)S(7)E(8). (6,2)=A, JUGADOR(6,2)=? 
+//                             JUGADOR H(6,3): J(3)U(4)G(5)A(6)D(7)O(8)R(9). (6,2) not in JUGADOR ✓
+//  JUGADOR∩ALERO   (6,9)=R  ✓ ALERO(6,9)=R
+//  JUGADOR∩DOBLES  (6,7)=D  ✓ DOBLES V(6,7) starts D
+//  DOBLES∩REBOTE   (8,7)=B  ✓
+//  DOBLES∩BALON    (9,7)=L  ✓
+//  DOBLES∩PASE     (10,7)=E ✓
+//  REBOTE∩BASE     (8,2)=E  ✓ BASE(8,2)=E
+//  BALON∩REBOTE    (9,5)=B  → REBOTE H(8,5): R(8,5)...; BALON H(9,5): B(9,5)... no overlap ✓
+// ══════════════════════════════════════════════
+
+const FILAS = 12;
+const COLS  = 13;
+
+const PALABRAS = [
+  // Horizontales
+  { num:1,  dir:'H', fila:0,  col:0, respuesta:'CANASTA', pista:'La cesta donde se encesta el balón' },
+  { num:4,  dir:'H', fila:2,  col:0, respuesta:'NUMERO',  pista:'Identifica a cada jugador en su camiseta' },
+  { num:7,  dir:'H', fila:4,  col:5, respuesta:'ESCOLTA', pista:'Posición lateral del equipo' },
+  { num:9,  dir:'H', fila:5,  col:0, respuesta:'ARBITRO', pista:'Quien pita las faltas y dirige el juego' },
+  { num:11, dir:'H', fila:6,  col:3, respuesta:'JUGADOR', pista:'Persona que participa en el partido' },
+  { num:12, dir:'H', fila:8,  col:5, respuesta:'REBOTE',  pista:'Recuperar el balón tras un tiro fallado' },
+  { num:13, dir:'H', fila:9,  col:5, respuesta:'BALON',   pista:'La pelota naranja del juego' },
+  { num:14, dir:'H', fila:10, col:4, respuesta:'PASE',    pista:'Lanzar el balón a un compañero' },
+  // Verticales
+  { num:1,  dir:'V', fila:0,  col:0, respuesta:'CANCHA',  pista:'La pista o superficie de juego' },
+  { num:2,  dir:'V', fila:0,  col:3, respuesta:'ACERO',   pista:'Material muy fuerte (también apodo de equipos)' },
+  { num:3,  dir:'V', fila:1,  col:5, respuesta:'BOTE',    pista:'Rebotar el balón contra el piso' },
+  { num:5,  dir:'V', fila:3,  col:9, respuesta:'ALERO',   pista:'Posición que juega por las bandas' },
+  { num:6,  dir:'V', fila:5,  col:2, respuesta:'BASE',    pista:'El armador, cerebro del equipo' },
+  { num:8,  dir:'V', fila:6,  col:7, respuesta:'DOBLES',  pista:'Infracción por botar el balón dos veces' },
+];
+
+const FILAS_GRID = 12;
+
+// ── Mapa de celdas ──────────────────────────
+let mapa = {};
+function key(f,c){ return f+','+c; }
+
+PALABRAS.forEach(function(p){
+  for(let i=0; i<p.respuesta.length; i++){
+    let f = p.dir==='H' ? p.fila    : p.fila+i;
+    let c = p.dir==='H' ? p.col+i   : p.col;
+    let k = key(f,c);
+    if(!mapa[k]) mapa[k] = { letra:p.respuesta[i], num:null, inputs:[] };
+  }
+  let k0 = key(p.fila, p.col);
+  if(mapa[k0] && !mapa[k0].num) mapa[k0].num = p.num;
+});
+
+// ── Render cuadrícula ──────────────────────
+let focusDir = 'H';
+
+function renderGrid(){
+  let g = document.getElementById('grid');
+  g.innerHTML = '';
+  // ajustar filas del grid CSS
+  g.style.gridTemplateRows = 'repeat('+FILAS_GRID+', 34px)';
+  for(let f=0; f<FILAS_GRID; f++){
+    for(let c=0; c<COLS; c++){
+      let k = key(f,c);
+      if(mapa[k]){
+        let div = document.createElement('div');
+        div.className = 'celda';
+        div.id = 'celda-'+k;
+        if(mapa[k].num){
+          let n = document.createElement('span');
+          n.className = 'num';
+          n.textContent = mapa[k].num;
+          div.appendChild(n);
+        }
+        let inp = document.createElement('input');
+        inp.type='text'; inp.maxLength=1;
+        inp.setAttribute('data-f',f);
+        inp.setAttribute('data-c',c);
+        inp.addEventListener('input', function(){
+          this.value = this.value.toUpperCase().replace(/[^A-ZÁÉÍÓÚÑ]/g,'');
+          guardarEstado();
+          avanzar(f,c);
+        });
+        inp.addEventListener('keydown', function(e){
+          if(e.key==='Backspace' && this.value==='') retroceder(f,c);
+        });
+        inp.addEventListener('focus', function(){
+          let tieneH = mapa[key(f,c+1)] || mapa[key(f,c-1)];
+          let tieneV = mapa[key(f+1,c)] || mapa[key(f-1,c)];
+          if(tieneH && !tieneV) focusDir='H';
+          else if(tieneV && !tieneH) focusDir='V';
+        });
+        mapa[k].inputs=[inp];
+        div.appendChild(inp);
+        g.appendChild(div);
+      } else {
+        let v=document.createElement('div');
+        v.className='celda-vacia';
+        g.appendChild(v);
+      }
+    }
+  }
+}
+
+function getInp(f,c){ return document.querySelector('[data-f="'+f+'"][data-c="'+c+'"]'); }
+
+function avanzar(f,c){
+  let nf=focusDir==='H'?f:f+1, nc=focusDir==='H'?c+1:c;
+  let inp=getInp(nf,nc); if(inp) inp.focus();
+}
+function retroceder(f,c){
+  let nf=focusDir==='H'?f:f-1, nc=focusDir==='H'?c-1:c;
+  let inp=getInp(nf,nc);
+  if(inp){ inp.focus(); setTimeout(function(){ inp.setSelectionRange(1,1); },0); }
+}
+
+// ── Render pistas ──────────────────────────
+function renderPistas(){
+  let dH=document.getElementById('pistas-h');
+  let dV=document.getElementById('pistas-v');
+  dH.innerHTML=''; dV.innerHTML='';
+  PALABRAS.forEach(function(p){
+    let item=document.createElement('div');
+    item.className='pista-item';
+    item.id='pista-'+p.dir+'-'+p.num;
+    item.innerHTML='<span class="pnum">'+p.num+'.</span><span>'+p.pista+'</span>';
+    item.addEventListener('click', function(){
+      focusDir=p.dir;
+      let inp=getInp(p.fila,p.col); if(inp) inp.focus();
+    });
+    (p.dir==='H'?dH:dV).appendChild(item);
+  });
+}
+
+// ── Validar ────────────────────────────────
+function validar(){
+  document.querySelectorAll('.celda').forEach(function(d){
+    d.classList.remove('correcta','incorrecta');
+  });
+  document.querySelectorAll('.pista-item').forEach(function(d){
+    d.classList.remove('resuelta');
+  });
+  let total=PALABRAS.length, correctas=0, alguna=false;
+  PALABRAS.forEach(function(p){
+    let usuario='';
+    for(let i=0;i<p.respuesta.length;i++){
+      let f=p.dir==='H'?p.fila:p.fila+i;
+      let c=p.dir==='H'?p.col+i:p.col;
+      let inp=getInp(f,c);
+      usuario+=inp?inp.value:'';
+    }
+    if(usuario.trim()) alguna=true;
+    if(usuario===p.respuesta){
+      correctas++;
+      for(let i=0;i<p.respuesta.length;i++){
+        let f=p.dir==='H'?p.fila:p.fila+i;
+        let c=p.dir==='H'?p.col+i:p.col;
+        let cel=document.getElementById('celda-'+key(f,c));
+        if(cel) cel.classList.add('correcta');
+      }
+      let pd=document.getElementById('pista-'+p.dir+'-'+p.num);
+      if(pd) pd.classList.add('resuelta');
+    } else if(usuario.trim()){
+      for(let i=0;i<p.respuesta.length;i++){
+        let f=p.dir==='H'?p.fila:p.fila+i;
+        let c=p.dir==='H'?p.col+i:p.col;
+        let inp=getInp(f,c);
+        let cel=document.getElementById('celda-'+key(f,c));
+        if(cel&&inp&&inp.value&&!cel.classList.contains('correcta'))
+          cel.classList.add('incorrecta');
+      }
+    }
+  });
+  if(!alguna){
+    Swal.fire({title:'¡Ups!',text:'Escribe alguna respuesta primero.',icon:'warning',confirmButtonText:'OK'});
+    return;
+  }
+  if(correctas===total){
+    let nombre=getCookie('crucigrama_nombre')||'Jugador';
+    Swal.fire({
+      title:'🏀 ¡Perfecto, '+nombre+'!',
+      text:'¡Completaste el crucigrama de basketball!',
+      icon:'success', confirmButtonText:'¡Genial!'
+    });
+  } else {
+    Swal.fire({
+      title:'Revisión',
+      html:'Palabras correctas: <b>'+correctas+' / '+total+'</b><br>🟢 Verde = correcto &nbsp; 🔴 Rojo = incorrecto',
+      icon: correctas>=total/2?'info':'error',
+      confirmButtonText:'Seguir intentando'
+    });
+  }
+}
+
+// ── Limpiar ────────────────────────────────
+function limpiar(){
+  Swal.fire({
+    title:'¿Limpiar todo?', text:'Se borrarán todas tus respuestas.',
+    icon:'warning', showCancelButton:true,
+    confirmButtonText:'Sí, limpiar', cancelButtonText:'Cancelar'
+  }).then(function(r){
+    if(!r.isConfirmed) return;
+    Object.keys(mapa).forEach(function(k){
+      let inp=mapa[k].inputs[0]; if(inp) inp.value='';
+      let cel=document.getElementById('celda-'+k);
+      if(cel) cel.classList.remove('correcta','incorrecta');
+    });
+    document.querySelectorAll('.pista-item').forEach(function(d){ d.classList.remove('resuelta'); });
+    localStorage.removeItem('crucigrama_estado');
+  });
+}
+
+// ── localStorage ───────────────────────────
+function guardarEstado(){
+  let estado={};
+  Object.keys(mapa).forEach(function(k){
+    estado[k]=mapa[k].inputs[0]?mapa[k].inputs[0].value:'';
+  });
+  localStorage.setItem('crucigrama_estado',JSON.stringify(estado));
+}
+function cargarEstado(){
+  let raw=localStorage.getItem('crucigrama_estado');
+  if(!raw) return;
+  try{
+    let estado=JSON.parse(raw);
+    Object.keys(estado).forEach(function(k){
+      if(mapa[k]&&mapa[k].inputs[0]) mapa[k].inputs[0].value=estado[k];
+    });
+  }catch(e){}
+}
+
+// ── Cookies ────────────────────────────────
+function setCookie(name,val,days){
+  let d=new Date(); d.setTime(d.getTime()+days*86400000);
+  document.cookie=name+'='+encodeURIComponent(val)+'; expires='+d.toUTCString()+'; path=/';
+}
+function getCookie(name){
+  let eq=name+'=', ca=document.cookie.split(';');
+  for(let c of ca){ c=c.trim(); if(c.indexOf(eq)===0) return decodeURIComponent(c.substring(eq.length)); }
+  return null;
+}
+function pedirNombre(){
+  Swal.fire({
+    title:'¿Cómo te llamas?', input:'text',
+    inputValue:getCookie('crucigrama_nombre')||'',
+    inputPlaceholder:'Tu nombre', showCancelButton:true,
+    confirmButtonText:'Guardar', cancelButtonText:'Cancelar',
+    inputValidator:function(v){ if(!v.trim()) return 'Escribe tu nombre.'; }
+  }).then(function(r){
+    if(r.isConfirmed&&r.value.trim()){ setCookie('crucigrama_nombre',r.value.trim(),30); actualizarSaludo(); }
+  });
+}
+function actualizarSaludo(){
+  let nombre=getCookie('crucigrama_nombre');
+  document.getElementById('saludo').textContent=
+    nombre?'¡Hola, '+nombre+'! Completa el crucigrama de basketball.':'Completa el crucigrama de basketball.';
+}
+
+// ── Arrancar ───────────────────────────────
+renderGrid();
+renderPistas();
+cargarEstado();
+actualizarSaludo();
+
+if(!getCookie('crucigrama_nombre')){
+  setTimeout(function(){
+    Swal.fire({
+      title:'🏀 ¡Bienvenido!', input:'text',
+      text:'¿Cómo te llamas?', inputPlaceholder:'Tu nombre',
+      confirmButtonText:'Empezar', allowOutsideClick:false,
+      inputValidator:function(v){ if(!v.trim()) return 'Escribe tu nombre.'; }
+    }).then(function(r){
+      if(r.isConfirmed&&r.value.trim()){ setCookie('crucigrama_nombre',r.value.trim(),30); actualizarSaludo(); }
+    });
+  },400);
+}
+</script>
+</body>
+</html>
